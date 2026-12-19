@@ -572,10 +572,13 @@ void applyGlassEffect(Render::CRenderContext& ctx,
             const auto tf = description->value().transferFunction;
             linearColorSpace = tf == NColorManagement::CM_TRANSFER_FUNCTION_LINEAR || tf == NColorManagement::CM_TRANSFER_FUNCTION_EXT_LINEAR;
             // scRGB work buffers use a fixed 80-nit scale (1.0 = 80 nits), while SDR
-            // white is the monitor's sdr_max_luminance (250 nits here). Express both
-            // in the same SDR-normalized linear range before applying sRGB tone controls.
-            if (linearColorSpace)
-                linearWhiteScale = static_cast<float>(std::max(monitor->m_sdrMaxLuminance, 1)) / 80.0f;
+            // white is sdr_max_luminance scaled by sdr_brightness. Express both in the
+            // same SDR-normalized linear range before applying gamma-2.2 tone controls
+            // (Hyprland's forced SDR EOTF in this setup).
+            if (linearColorSpace) {
+                const float brightness = monitor->m_sdrBrightness > 0.0f ? monitor->m_sdrBrightness : 1.0f;
+                linearWhiteScale = static_cast<float>(std::max(monitor->m_sdrMaxLuminance, 1)) * brightness / 80.0f;
+            }
         }
     }
 

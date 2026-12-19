@@ -109,6 +109,17 @@ vec3 srgbToLinear(vec3 c) {
     return mix(lo, hi, step(vec3(0.04045), c));
 }
 
+// Hyprland's forced SDR EOTF (render:cm_sdr_eotf = gamma22force) treats SDR
+// surfaces as gamma 2.2, while the sRGB helpers above differ by ~2.3x in
+// dark tones. Glass tone controls are authored in that SDR domain.
+vec3 linearToSdrGamma22(vec3 c) {
+    return pow(max(c, vec3(0.0)), vec3(1.0 / 2.2));
+}
+
+vec3 sdrGamma22ToLinear(vec3 c) {
+    return pow(max(c, vec3(0.0)), vec3(2.2));
+}
+
 // The glass shape: the outline, bezel, lens, refraction centre and lighting
 // all follow this sub-rect of the drawn box. Smaller than the drawn box only
 // for subsurface items (e.g. a capsule pill inside a wider hit-test area) and
@@ -592,7 +603,7 @@ void main() {
     }
 
     if (linearColorSpace != 0)
-        color = linearToSrgb(color / linearWhiteScale);
+        color = linearToSdrGamma22(color / linearWhiteScale);
 
 #ifdef HYPRGLASS_FEATURE_FROST
     // Frosted glass (frost): the backdrop was blurred further above; it also gets
@@ -659,7 +670,7 @@ void main() {
         float reachPx = lensReflectionReachPx * tanh(min((rimDepthPx + runPx) / lensReflectionReachPx, 8.0));
         vec4  seen    = sampleBlurred(uv - lensInward * reachPx * invFullSize);
         if (linearColorSpace != 0)
-            seen.rgb = linearToSrgb(seen.rgb / linearWhiteScale);
+            seen.rgb = linearToSdrGamma22(seen.rgb / linearWhiteScale);
         // Schlick with lensReflection as the reflectance straight on (real glass: 0.04,
         // a thin line only), fading out across the rim so the flat centre gets no seam
         float u        = 1.0 - rimDepthPx / bezelWidthPx;
@@ -791,7 +802,7 @@ void main() {
     // the glass re-samples its own output: unclamped color diverges over frames
     color = clamp(color, 0.0, 1.0);
     if (linearColorSpace != 0)
-        color = srgbToLinear(color) * linearWhiteScale;
+        color = sdrGamma22ToLinear(color) * linearWhiteScale;
     float glassA = clamp(glassOpacity * cornerAlpha * maskRamp, 0.0, 1.0);
 
     if (hasMask) {
