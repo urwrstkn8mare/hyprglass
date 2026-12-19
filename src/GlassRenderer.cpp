@@ -11,6 +11,8 @@
 #include <hyprland/src/desktop/view/window/Window.hpp>
 #include <hyprland/src/desktop/view/window/WindowEffectsController.hpp>
 #include <hyprland/src/helpers/math/Math.hpp>
+#include <hyprland/src/helpers/cm/ColorManagement.hpp>
+#include <hyprland/src/output/Monitor.hpp>
 #include <hyprland/src/protocols/core/Compositor.hpp>
 #include <hyprland/src/render/OpenGL.hpp>
 #include <hyprland/src/render/pass/TexPassElement.hpp>
@@ -563,6 +565,14 @@ void applyGlassEffect(Render::CRenderContext& ctx,
     if (const auto monitor = ctx.m_data.pMonitor.lock())
         Diagnostics::recordGlassPixels(monitor->m_id, box.w * box.h);
 
+    bool linearColorSpace = false;
+    if (const auto monitor = ctx.m_data.pMonitor.lock()) {
+        if (const auto description = monitor->workBufferImageDescription()) {
+            const auto tf = description->value().transferFunction;
+            linearColorSpace = tf == NColorManagement::CM_TRANSFER_FUNCTION_LINEAR || tf == NColorManagement::CM_TRANSFER_FUNCTION_EXT_LINEAR;
+        }
+    }
+
     const float edgeHeightValue =
         std::min(resolvePresetFloat(resolveContext, &SPresetValues::edgeHeight, &SOverridableConfig::edgeHeight), EDGE_HEIGHT_MAX);
     // windows only: a masked draw is a layer or an item
@@ -716,6 +726,7 @@ void applyGlassEffect(Render::CRenderContext& ctx,
     }
 
     uploadThemeUniforms(resolveContext, program);
+    glUniform1i(uniforms.linearColorSpace, linearColorSpace ? 1 : 0);
 
     const STint tint = resolveTint(resolveContext);
     glUniform3f(uniforms.tintColor, tint.color.r, tint.color.g, tint.color.b);
