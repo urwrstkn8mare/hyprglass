@@ -49,6 +49,10 @@ uniform vec3 tintColor;
 uniform float tintAlpha;
 uniform vec3 gainColor;   // the gain: a second layer over the tint
 uniform float gainAlpha;  // 0 when there is no gain
+// Hyprland's HDR work buffer stores linear FP16 while SDR stores sRGB-encoded
+// values. All tone/tint controls below are authored for the encoded domain;
+// convert the sampled backdrop into it and back around those controls.
+uniform int linearColorSpace;
 // adaptive_mode = local: a small map of the backdrop (r: smoothed luminance, g: gain alpha), unit 4, over the box
 uniform int adaptiveLocal;             // 0 = the map is not read: the per-pixel luminance and gainAlpha apply
 uniform sampler2D adaptiveMap;
@@ -90,6 +94,19 @@ uniform float maskCoverage;    // alpha mask: glass fades in over this alpha ran
 uniform int maskMode;          // 0 = alpha threshold, 1 = protocol region
 uniform int regionRectCount;   // 0..64
 uniform vec4 regionRects[64];  // box-local pixels: xy = offset from box top-left, zw = size
+
+vec3 linearToSrgb(vec3 c) {
+    c = max(c, vec3(0.0));
+    vec3 lo = c * 12.92;
+    vec3 hi = 1.055 * pow(c, vec3(1.0 / 2.4)) - 0.055;
+    return mix(lo, hi, step(vec3(0.0031308), c));
+}
+
+vec3 srgbToLinear(vec3 c) {
+    vec3 lo = c / 12.92;
+    vec3 hi = pow((c + 0.055) / 1.055, vec3(2.4));
+    return mix(lo, hi, step(vec3(0.04045), c));
+}
 
 // The glass shape: the outline, bezel, lens, refraction centre and lighting
 // all follow this sub-rect of the drawn box. Smaller than the drawn box only
@@ -573,6 +590,9 @@ void main() {
         color = sampleBlurred(uvG).rgb;
     }
 
+    if (linearColorSpace != 0)
+        color = linearToSrgb(color);
+
 #ifdef HYPRGLASS_FEATURE_FROST
     // Frosted glass (frost): the backdrop was blurred further above; it also gets
     // a little more colour and depth, before the theme's tone mapping below.
@@ -637,6 +657,8 @@ void main() {
         float runPx   = lensSurfacePx * -mirrored.x / max(-mirrored.y, 1e-3);
         float reachPx = lensReflectionReachPx * tanh(min((rimDepthPx + runPx) / lensReflectionReachPx, 8.0));
         vec4  seen    = sampleBlurred(uv - lensInward * reachPx * invFullSize);
+        if (linearColorSpace != 0)
+            seen.rgb = linearToSrgb(seen.rgb);
         // Schlick with lensReflection as the reflectance straight on (real glass: 0.04,
         // a thin line only), fading out across the rim so the flat centre gets no seam
         float u        = 1.0 - rimDepthPx / bezelWidthPx;
@@ -767,6 +789,8 @@ void main() {
     // float framebuffers (FP16 under wide-gamut cm) store unbounded values and
     // the glass re-samples its own output: unclamped color diverges over frames
     color = clamp(color, 0.0, 1.0);
+    if (linearColorSpace != 0)
+        color = srgbToLinear(color);
     float glassA = clamp(glassOpacity * cornerAlpha * maskRamp, 0.0, 1.0);
 
     if (hasMask) {
