@@ -53,6 +53,7 @@ uniform float gainAlpha;  // 0 when there is no gain
 // values. All tone/tint controls below are authored for the encoded domain;
 // convert the sampled backdrop into it and back around those controls.
 uniform int linearColorSpace;
+uniform float linearWhiteScale; // linear work-buffer value corresponding to SDR white (1.0 on SDR)
 // adaptive_mode = local: a small map of the backdrop (r: smoothed luminance, g: gain alpha), unit 4, over the box
 uniform int adaptiveLocal;             // 0 = the map is not read: the per-pixel luminance and gainAlpha apply
 uniform sampler2D adaptiveMap;
@@ -591,7 +592,7 @@ void main() {
     }
 
     if (linearColorSpace != 0)
-        color = linearToSrgb(color);
+        color = linearToSrgb(color / linearWhiteScale);
 
 #ifdef HYPRGLASS_FEATURE_FROST
     // Frosted glass (frost): the backdrop was blurred further above; it also gets
@@ -658,7 +659,7 @@ void main() {
         float reachPx = lensReflectionReachPx * tanh(min((rimDepthPx + runPx) / lensReflectionReachPx, 8.0));
         vec4  seen    = sampleBlurred(uv - lensInward * reachPx * invFullSize);
         if (linearColorSpace != 0)
-            seen.rgb = linearToSrgb(seen.rgb);
+            seen.rgb = linearToSrgb(seen.rgb / linearWhiteScale);
         // Schlick with lensReflection as the reflectance straight on (real glass: 0.04,
         // a thin line only), fading out across the rim so the flat centre gets no seam
         float u        = 1.0 - rimDepthPx / bezelWidthPx;
@@ -790,7 +791,7 @@ void main() {
     // the glass re-samples its own output: unclamped color diverges over frames
     color = clamp(color, 0.0, 1.0);
     if (linearColorSpace != 0)
-        color = srgbToLinear(color);
+        color = srgbToLinear(color) * linearWhiteScale;
     float glassA = clamp(glassOpacity * cornerAlpha * maskRamp, 0.0, 1.0);
 
     if (hasMask) {

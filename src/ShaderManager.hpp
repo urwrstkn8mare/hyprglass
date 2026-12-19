@@ -23,6 +23,7 @@ struct SGlassUniforms {
     GLint gainColor = -1;
     GLint gainAlpha = -1;
     GLint linearColorSpace = -1;      // 1: sample is linear (HDR FP16); tone controls apply in sRGB
+    GLint linearWhiteScale = -1;      // work-buffer linear value of SDR white (sdrMaxLuminance / 80)
     GLint adaptiveLocal = -1;         // 1: the gain alpha and the dim/boost curve come from adaptiveMap
     GLint adaptiveMap = -1;
     GLint adaptiveMapSize = -1;

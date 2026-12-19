@@ -44,6 +44,7 @@ bool CShaderManager::compileGlassProgram(SGlassProgram& glass, GlassFeatureMask 
     glassUniforms.gainColor           = glGetUniformLocation(program, "gainColor");
     glassUniforms.gainAlpha           = glGetUniformLocation(program, "gainAlpha");
     glassUniforms.linearColorSpace    = glGetUniformLocation(program, "linearColorSpace");
+    glassUniforms.linearWhiteScale    = glGetUniformLocation(program, "linearWhiteScale");
     glassUniforms.adaptiveLocal       = glGetUniformLocation(program, "adaptiveLocal");
     glassUniforms.adaptiveMap         = glGetUniformLocation(program, "adaptiveMap");
     glassUniforms.adaptiveMapSize     = glGetUniformLocation(program, "adaptiveMapSize");

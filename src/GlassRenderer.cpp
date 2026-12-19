@@ -565,11 +565,17 @@ void applyGlassEffect(Render::CRenderContext& ctx,
     if (const auto monitor = ctx.m_data.pMonitor.lock())
         Diagnostics::recordGlassPixels(monitor->m_id, box.w * box.h);
 
-    bool linearColorSpace = false;
+    bool  linearColorSpace = false;
+    float linearWhiteScale = 1.0f;
     if (const auto monitor = ctx.m_data.pMonitor.lock()) {
         if (const auto description = monitor->workBufferImageDescription()) {
             const auto tf = description->value().transferFunction;
             linearColorSpace = tf == NColorManagement::CM_TRANSFER_FUNCTION_LINEAR || tf == NColorManagement::CM_TRANSFER_FUNCTION_EXT_LINEAR;
+            // scRGB work buffers use a fixed 80-nit scale (1.0 = 80 nits), while SDR
+            // white is the monitor's sdr_max_luminance (250 nits here). Express both
+            // in the same SDR-normalized linear range before applying sRGB tone controls.
+            if (linearColorSpace)
+                linearWhiteScale = static_cast<float>(std::max(monitor->m_sdrMaxLuminance, 1)) / 80.0f;
         }
     }
 
@@ -727,6 +733,7 @@ void applyGlassEffect(Render::CRenderContext& ctx,
 
     uploadThemeUniforms(resolveContext, program);
     glUniform1i(uniforms.linearColorSpace, linearColorSpace ? 1 : 0);
+    glUniform1f(uniforms.linearWhiteScale, linearWhiteScale);
 
     const STint tint = resolveTint(resolveContext);
     glUniform3f(uniforms.tintColor, tint.color.r, tint.color.g, tint.color.b);
